@@ -13,17 +13,19 @@ Do not assume undocumented Pump.fun livestream or RTMP behavior.
 - **Stage 1 — schema and state machine:** existing PostgreSQL domain schema and
   order/payment/stream state machines are being aligned with the current
   specification. The order FSM now gates content on creator-wallet verification.
-- **Stage 2 — in progress:** a Pump.fun-only HTTP client now validates the
-  returned mint and creator, maps the specified coin fields, caches for about
-  five seconds, retries transient failures, and can use a short-lived cached
-  response during an outage. Mocked HTTP tests have been added. The Telegram
-  wizard and Ed25519 challenge flow are not yet migrated; DexScreener remains
-  in the legacy wizard until that integration is completed.
-- **Stages 3–5:** not yet rebuilt to the current specification. Existing
-  payment/stream integrations and the legacy Telegram flow must not be described
-  as compliant or production-ready.
-- **TODO:** complete Stage 1 review and tests; then implement the Pump.fun client,
-  token lookup and Ed25519 verification in Stage 2.
+- **Stage 2 — in progress:** the Pump.fun-only HTTP client and token lookup
+  are integrated into the V2 wizard. Token metadata is persisted with the
+  Pump.fun creator wallet, and the wizard now issues a ten-minute, single-use
+  Ed25519 challenge before creating a priced order. The challenge is bound to
+  the token mint and expected creator wallet; a successful signature is stored
+  for the later order-creation step. RTMP credentials remain a separate
+  broadcasting credential and are not accepted as creator proof.
+- **Stages 3–5:** not yet rebuilt to the current specification. Payment,
+  content moderation, streaming, overlay, dashboard and admin flows are not
+  complete or production-ready.
+- **TODO:** wire the verified challenge into order creation, add database-backed
+  challenge lifecycle tests, and run typecheck and the full test suite in the
+  target environment.
 - **TODO:** before implementing any streaming step, obtain the user's
   confirmation of Pump.fun's third-party RTMP rules and credential issuance.
 
