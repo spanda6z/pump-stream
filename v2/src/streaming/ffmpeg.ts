@@ -31,7 +31,8 @@ export function startFfmpeg(config: FfmpegConfig): FfmpegSession {
       !Number.isInteger(fps) || fps < 1 || fps > 60) {
     throw new Error("Invalid FFmpeg output profile");
   }
-  const overlayPath = escapeFilterPath(config.overlayTextPath);\n  const args = [
+  const overlayPath = escapeFilterPath(config.overlayTextPath);
+  const args = [
     "-hide_banner", "-nostdin", "-loglevel", "error", "-re",
     "-i", config.inputPath,
     "-vf", `drawtext=textfile='${overlayPath}':reload=1:fontcolor=white:fontsize=22:box=1:boxcolor=black@0.55:boxborderw=12:x=24:y=24`,
@@ -57,7 +58,11 @@ export function startFfmpeg(config: FfmpegConfig): FfmpegSession {
   };
 }
 
-function escapeFilterPath(value: string): string {\n  return value.replace(/\\\\/g, "\\\\\\\\").replace(/:/g, "\\\\:").replace(/\x27/g, "\\\\\x27").replace(/,/g, "\\\\,").replace(/\\[/g, "\\\\[").replace(/\\]/g, "\\\\]");\n}\n\nasync function stopChild(child: ChildProcess): Promise<void> {
+function escapeFilterPath(value: string): string {
+  return value.replace(/\\\\/g, "\\\\\\\\").replace(/:/g, "\\\\:").replace(/\x27/g, "\\\\\x27").replace(/,/g, "\\\\,").replace(/\\[/g, "\\\\[").replace(/\\]/g, "\\\\]");
+}
+
+async function stopChild(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
   child.kill("SIGTERM");
   await new Promise<void>(resolve => {
