@@ -104,3 +104,18 @@ are exposed by the dashboard read models. Migration 005 has not been applied.
 These changes harden the worker contract but do not replace the missing production
 RTMP publisher, custody provider, transaction scanner, or media validation pipeline.
 The new tests have not been executed and no migration/deployment was performed.
+
+## Stage 8 Telegram token wizard
+
+The new-stream button now starts a private-chat token lookup flow. It validates
+the Solana mint address, retrieves the public market snapshot through the
+existing DexScreener adapter, and asks the user to confirm the mint. The
+snapshot is held in the PostgreSQL wizard session. Token confirmation does not
+prove ownership and does not create an order.
+
+The flow intentionally stops before RTMP credential collection. That step must
+not be enabled until encrypted persistence, secret-store handling, immediate
+deletion of the Telegram message containing the credential, and log redaction
+are connected end-to-end. Custom message copy for the remaining wizard steps
+is still pending. Tests were added but have not been executed; no migration or
+deployment was performed.
