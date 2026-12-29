@@ -26,7 +26,7 @@ export async function runStream(input: StreamRunInput): Promise<void> {
   );
   if (!control.rowCount || control.rows[0].enabled !== true) throw new Error("Streaming is disabled by admin");
   const stream = await input.pool.query(
-    "SELECT status FROM streams WHERE id=$1 AND order_id=$2 FOR UPDATE", [input.streamId, input.orderId]
+    "SELECT status FROM streams WHERE id=$1 AND order_id=$2", [input.streamId, input.orderId]
   );
   if (!stream.rowCount || !["preflight", "starting"].includes(stream.rows[0].status))
     throw new Error("Stream is not ready to start");
