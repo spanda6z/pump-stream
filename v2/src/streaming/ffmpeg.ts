@@ -31,7 +31,10 @@ export function startFfmpeg(config: FfmpegConfig): FfmpegSession {
       !Number.isInteger(fps) || fps < 1 || fps > 60) {
     throw new Error("Invalid FFmpeg output profile");
   }
-  const overlayPath = escapeFilterPath(config.overlayTextPath);
+  if (!/^[A-Za-z0-9_./-]+$/.test(config.overlayTextPath)) {
+    throw new Error("Overlay path contains unsupported characters");
+  }
+  const overlayPath = config.overlayTextPath;
   const args = [
     "-hide_banner", "-nostdin", "-loglevel", "error", "-re",
     "-i", config.inputPath,
@@ -56,10 +59,6 @@ export function startFfmpeg(config: FfmpegConfig): FfmpegSession {
     onExit,
     stop: () => stopChild(child)
   };
-}
-
-function escapeFilterPath(value: string): string {
-  return value.replace(/\\\\/g, "\\\\\\\\").replace(/:/g, "\\\\:").replace(/\x27/g, "\\\\\x27").replace(/,/g, "\\\\,").replace(/\\[/g, "\\\\[").replace(/\\]/g, "\\\\]");
 }
 
 async function stopChild(child: ChildProcess): Promise<void> {
