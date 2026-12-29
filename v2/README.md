@@ -23,9 +23,9 @@ Do not assume undocumented Pump.fun livestream or RTMP behavior.
 - **Stages 3–5:** not yet rebuilt to the current specification. Payment,
   content moderation, streaming, overlay, dashboard and admin flows are not
   complete or production-ready.
-- **TODO:** wire the verified challenge into order creation, add database-backed
-  challenge lifecycle tests, and run typecheck and the full test suite in the
-  target environment.
+- **TODO:** call the verified-challenge handoff from the future order-creation
+  flow, add database-backed challenge lifecycle tests, and run typecheck and
+  the full test suite in the target environment.
 - **TODO:** before implementing any streaming step, obtain the user's
   confirmation of Pump.fun's third-party RTMP rules and credential issuance.
 
