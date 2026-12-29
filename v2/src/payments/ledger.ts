@@ -55,7 +55,7 @@ export async function applyObservedTransfer(
     );
     const received = BigInt(p.received_amount_lamports) + transfer.amountLamports;
     const required = BigInt(p.expected_amount_lamports);
-    const expired = new Date(p.expires_at).getTime() < now.getTime();
+    const expired = new Date(p.expires_at).getTime() <= now.getTime();
     let status: PaymentUpdate["status"];
     if (expired) status = "refund_pending";
     else if (received < required) status = "partial";
@@ -80,11 +80,21 @@ export async function applyObservedTransfer(
          VALUES ('payment.confirmed','order',$1,$2::jsonb)`,
         [p.order_id, JSON.stringify({ paymentId, receivedLamports: received.toString(), status })]
       );
+      if (status === "overpaid") {
+        await client.query(
+          `INSERT INTO outbox_events(event_type,aggregate_type,aggregate_id,payload)
+           VALUES ('payment.overpayment.refund_required','payment',$1,$2::jsonb)`,
+          [paymentId, JSON.stringify({
+            paymentId, excessLamports: (received - required).toString(),
+            totalReceivedLamports: received.toString()
+          })]
+        );
+      }
     } else if (status === "refund_pending") {
       await client.query(
         `INSERT INTO outbox_events(event_type,aggregate_type,aggregate_id,payload)
          VALUES ('payment.late_transfer.refund_required','payment',$1,$2::jsonb)`,
-        [paymentId, JSON.stringify({ paymentId, signature: transfer.signature, amountLamports: transfer.amountLamports.toString() })]
+        [paymentId, JSON.stringify({ paymentId, signature: transfer.signature, amountLamports: received.toString() })]
       );
     }
     await client.query("COMMIT");
