@@ -89,3 +89,18 @@ admin authorizer, and wire controls into the bot/worker. Stream stop/extend/
 duplicate actions, dashboard authentication/UI, and end-to-end authorization
 tests remain future integration work. No payment addresses or RTMP credentials
 are exposed by the dashboard read models. Migration 005 has not been applied.
+
+## Stage 6 runtime hardening
+
+- The worker now checks the admin kill switch, payment status and order/stream
+  lifecycle together under database row locks before claiming a stream.
+- The claim is atomic, preventing two workers from both starting the same order.
+- Order and stream states are advanced together on start, RTMP-live confirmation,
+  completion and worker failure.
+- Encrypted RTMP credentials are deleted in the worker cleanup path even when
+  credential retrieval/decryption or FFmpeg startup fails.
+- Adds unit tests for payment, lifecycle and kill-switch start gates.
+
+These changes harden the worker contract but do not replace the missing production
+RTMP publisher, custody provider, transaction scanner, or media validation pipeline.
+The new tests have not been executed and no migration/deployment was performed.
