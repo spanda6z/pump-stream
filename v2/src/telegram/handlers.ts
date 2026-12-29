@@ -18,7 +18,7 @@ export function registerTelegramHandlers(bot:Telegraf<Context>,pool:Pool) {
     if(ctx.message||ctx.callbackQuery) await ctx.reply("Please use PumpStream in a private chat.");
   });
   bot.start(async ctx=>{
-    const userId=await resolveUser(pool,ctx.from.id,ctx.from.username,[ctx.from.first_name,ctx.from.last_name].filter(Boolean).join(" "));
+    const userId=await resolveUser(pool,ctx.from!.id,ctx.from!.username,[ctx.from!.first_name,ctx.from!.last_name].filter(Boolean).join(" "));
     await sessions.clear(userId);
     await ctx.reply("PumpStream",Markup.inlineKeyboard([
       [Markup.button.callback("Start a New Stream","v2:new")],
@@ -33,7 +33,7 @@ export function registerTelegramHandlers(bot:Telegraf<Context>,pool:Pool) {
     await ctx.answerCbQuery();
     const page=Number(ctx.match[1]);
     if(!Number.isSafeInteger(page)||page>10000) return ctx.reply("Invalid page.");
-    const userId=await resolveUser(pool,ctx.from.id,ctx.from.username,[ctx.from.first_name,ctx.from.last_name].filter(Boolean).join(" "));
+    const userId=await resolveUser(pool,ctx.from!.id,ctx.from!.username,[ctx.from!.first_name,ctx.from!.last_name].filter(Boolean).join(" "));
     const rows=await listUserStreams(pool,userId,{limit:10,offset:page*10});
     if(!rows.length) return ctx.reply("No streams found.");
     for(const row of rows) await ctx.reply(
@@ -48,20 +48,20 @@ export function registerTelegramHandlers(bot:Telegraf<Context>,pool:Pool) {
     await ctx.answerCbQuery();
     const id=ctx.match[1];
     if(!UUID.test(id)) return ctx.reply("Invalid stream reference.");
-    const userId=await resolveUser(pool,ctx.from.id,ctx.from.username,[ctx.from.first_name,ctx.from.last_name].filter(Boolean).join(" "));
+    const userId=await resolveUser(pool,ctx.from!.id,ctx.from!.username,[ctx.from!.first_name,ctx.from!.last_name].filter(Boolean).join(" "));
     const d=await getUserStreamDetail(pool,userId,id);
     if(!d) return ctx.reply("Stream not found.");
     await ctx.reply(`Stream ${d.stream_id}\nStatus: ${status(d.status)}\nStarted: ${d.started_at??"not started"}\nLive: ${d.live_seconds}s\nDowntime: ${d.downtime_seconds}s\nRemaining: ${d.remaining_seconds}s\nPayment: ${status(d.payment_status)}\nEvents: ${d.events.length}\nConfirmed transfers: ${d.transactions.length}`);
   });
   bot.command("my_streams",async ctx=>{
-    const userId=await resolveUser(pool,ctx.from.id,ctx.from.username,[ctx.from.first_name,ctx.from.last_name].filter(Boolean).join(" "));
+    const userId=await resolveUser(pool,ctx.from!.id,ctx.from!.username,[ctx.from!.first_name,ctx.from!.last_name].filter(Boolean).join(" "));
     const rows=await listUserStreams(pool,userId,{limit:10});
     if(!rows.length) return ctx.reply("No streams found.");
     for(const row of rows) await ctx.reply(`Stream ${row.stream_id}\nStatus: ${status(row.status)}\nRemaining: ${row.remaining_seconds}s`,
       Markup.inlineKeyboard([[Markup.button.callback("Details",`v2:detail:${row.stream_id}`)] ]));
   });
   bot.command("cancel",async ctx=>{
-    const userId=await resolveUser(pool,ctx.from.id,ctx.from.username,[ctx.from.first_name,ctx.from.last_name].filter(Boolean).join(" "));
+    const userId=await resolveUser(pool,ctx.from!.id,ctx.from!.username,[ctx.from!.first_name,ctx.from!.last_name].filter(Boolean).join(" "));
     await sessions.clear(userId);
     await ctx.reply("Current setup session cleared. Existing paid streams are not changed.");
   });
