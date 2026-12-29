@@ -108,9 +108,9 @@ export async function verifyCreatorWalletChallenge(
     await client.query("BEGIN");
     const result = await client.query<{
       id: string; user_id: string; order_id: string; expected_wallet: string;
-      message_hash: string; message_text: string | null; expires_at: Date; consumed_at: Date | null;
+      message_hash: string; nonce_hash: string; message_text: string | null; expires_at: Date; consumed_at: Date | null;
     }>(
-      `SELECT id, user_id, order_id, expected_wallet, message_hash, message_text, expires_at, consumed_at
+      `SELECT id, user_id, order_id, expected_wallet, message_hash, nonce_hash, message_text, expires_at, consumed_at
        FROM verification_challenges
        WHERE id = $1 AND user_id = $2
        FOR UPDATE`,
@@ -121,6 +121,10 @@ export async function verifyCreatorWalletChallenge(
     if (challenge.consumed_at) throw new Error("Verification challenge has already been used");
     if (challenge.expires_at.getTime() <= Date.now()) throw new Error("Verification challenge expired");
     if (!challenge.message_text) throw new Error("Challenge message is unavailable; request a new challenge");
+    const nonceLine = challenge.message_text.split("\n").find(line => line.startsWith("Nonce: "));
+    if (!nonceLine || sha256(nonceLine.slice("Nonce: ".length)) !== challenge.nonce_hash) {
+      throw new Error("Stored challenge nonce integrity check failed");
+    }
     const expectedHash = Buffer.from(challenge.message_hash, "hex");
     const actualHash = Buffer.from(sha256(challenge.message_text), "hex");
     if (expectedHash.length !== actualHash.length || !timingSafeEqual(expectedHash, actualHash)) {
@@ -137,12 +141,13 @@ export async function verifyCreatorWalletChallenge(
     );
     if (consumed.rowCount !== 1) throw new Error("Verification challenge expired or already consumed");
 
-    await client.query(
+    const updatedOrder = await client.query(
       `UPDATE orders SET creator_wallet = $1, creator_verified_at = now(),
          creator_verification_method = 'wallet_signature', updated_at = now()
        WHERE id = $2 AND user_id = $3 AND status = 'awaiting_creator_verification'`,
       [challenge.expected_wallet, challenge.order_id, userId]
     );
+    if (updatedOrder.rowCount !== 1) throw new Error("Order is no longer awaiting creator verification");
     await client.query("COMMIT");
     return { walletAddress: challenge.expected_wallet, orderId: challenge.order_id };
   } catch (error) {
