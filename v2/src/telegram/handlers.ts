@@ -2,6 +2,7 @@ import { Markup, Telegraf, type Context } from "telegraf";
 import type { Pool } from "pg";
 import { listUserStreams, getUserStreamDetail } from "../dashboard/queries.js";
 import { PostgresTelegramSessionStore } from "./session-store.js";
+import { registerNewStreamWizard } from "./new-stream-wizard.js";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 async function resolveUser(pool:Pool,telegramId:number,username?:string,name?:string) {
   const r=await pool.query(`INSERT INTO users(telegram_id,username,display_name) VALUES($1,$2,$3)
@@ -13,6 +14,7 @@ async function resolveUser(pool:Pool,telegramId:number,username?:string,name?:st
 const status=(v:unknown)=>String(v??"unknown").replaceAll("_"," ");
 export function registerTelegramHandlers(bot:Telegraf<Context>,pool:Pool) {
   const sessions=new PostgresTelegramSessionStore(pool);
+  registerNewStreamWizard(bot,pool);
   bot.use(async(ctx,next)=>{
     if(ctx.chat?.type==="private") return next();
     if(ctx.message||ctx.callbackQuery) await ctx.reply("Please use PumpStream in a private chat.");
@@ -24,10 +26,6 @@ export function registerTelegramHandlers(bot:Telegraf<Context>,pool:Pool) {
       [Markup.button.callback("Start a New Stream","v2:new")],
       [Markup.button.callback("My Streams","v2:streams:0")]
     ]));
-  });
-  bot.action("v2:new",async ctx=>{
-    await ctx.answerCbQuery();
-    await ctx.reply("New-stream setup is not enabled yet. No order has been created.");
   });
   bot.action(/^v2:streams:(\d+)$/,async ctx=>{
     await ctx.answerCbQuery();
