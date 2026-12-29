@@ -18,6 +18,7 @@ export class PostgresTelegramSessionStore {
     const client=await this.pool.connect();
     try {
       await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [userId]);
       const found=await client.query("SELECT version FROM fsm_sessions WHERE user_id=$1 FOR UPDATE",[userId]);
       const current=found.rowCount?Number(found.rows[0].version):0;
       if(current!==expectedVersion) throw new Error("Session changed concurrently; reload and retry");
