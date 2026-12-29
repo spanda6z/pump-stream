@@ -12,6 +12,19 @@ The V2 Telegram adapter is private-chat-only and uses PostgreSQL-backed wizard s
 
 Register it from the application composition root only after a production custody provider is configured. The handler does not scan Solana, confirm transfers, issue refunds, or mark an order paid. Those operations remain the responsibility of the payment monitor and reconciliation service. No custody private keys or seed phrases belong in this application.
 
+## Stage 8 token lookup wizard
+
+The `registerNewStreamWizard` adapter now handles the Start a New Stream button,
+accepts a Solana mint, validates the address, fetches public market metadata
+through the existing DexScreener provider, and asks the user to confirm the
+token. The lookup snapshot is stored in the PostgreSQL wizard session.
+
+Confirming a token does not create an order or assert token ownership. RTMP
+credential collection remains disabled until encrypted persistence, secret-store
+integration, Telegram message deletion and log redaction are wired end-to-end.
+The custom copy for later wizard steps remains a product input and has not been
+invented in this stage.
+
 ## Integration gates
 
 - The new-stream callback remains disabled until the custom token/verification copy and complete order wizard are supplied.
