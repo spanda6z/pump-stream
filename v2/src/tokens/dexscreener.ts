@@ -60,7 +60,9 @@ export class DexScreenerTokenProvider {
         throw new Error("Token market provider returned an invalid response");
       }
 
-      const pairs = (body.pairs as DexPair[]).filter(pair =>
+      const pairs = (body.pairs as unknown[]).filter((entry): entry is DexPair =>
+        !!entry && typeof entry === "object"
+      ).filter(pair =>
         pair.chainId === "solana" &&
         typeof pair.pairAddress === "string" &&
         typeof pair.baseToken?.address === "string" &&
