@@ -49,8 +49,35 @@ const packageKeyboard = Markup.inlineKeyboard(
 );
 
 bot.start(async (ctx) => {
+  ctx.session = {};
+  await ctx.reply(
+    'WELCOME TO PUMPSTREAM. Turn your token into a live promotion!\\n\\n' +
+      '• Video streaming to your Pump.fun token page\\n' +
+      '• Live token stats displayed over your video\\n' +
+      '• Easy stream management\\n' +
+      '• Secure Solana payments\\n' +
+      '• Stream and payment tracking\\n\\n' +
+      'We will never ask for your seed phrase or private key.',
+    Markup.inlineKeyboard([
+      [Markup.button.callback('Start a New Stream', 'home:new')],
+      [Markup.button.callback('My Streams', 'home:streams')],
+    ]),
+  );
+});
+
+bot.action('home:new', async (ctx) => {
+  await ctx.answerCbQuery();
   ctx.session.edit = undefined;
-  await ctx.reply('🚀 Stream your video 24/7 on your Pump.fun token page.\nChoose a package:', packageKeyboard);
+  await ctx.reply('Choose a package:', packageKeyboard);
+});
+
+bot.action('home:streams', async (ctx) => {
+  await ctx.answerCbQuery();
+  const orders = userOrders(ctx.from.id);
+  if (!orders.length) return ctx.reply("You haven't run any streams yet.", Markup.inlineKeyboard([
+    [Markup.button.callback('Start a New Stream', 'home:new')],
+  ]));
+  for (const order of orders) await ctx.reply(card(order), dashboardKeyboard(order));
 });
 
 bot.action(/^pkg:(h24)$/, async (ctx) => {
