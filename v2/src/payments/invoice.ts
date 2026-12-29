@@ -62,8 +62,8 @@ export async function createInvoice(input: {
     const inserted = await client.query(
       `INSERT INTO payments
         (order_id,status,custody_provider,provider_deposit_id,deposit_address,
-         expected_amount_lamports,expires_at)
-       VALUES ($1,'pending','managed',$2,$3,$4,$5)
+         expected_amount_lamports,expires_at,provider_idempotency_key)
+       VALUES ($1,'pending','managed',$2,$3,$4,$5,$6)
        ON CONFLICT (order_id) DO NOTHING
        RETURNING id,order_id,deposit_address,expected_amount_lamports,expires_at,status`,
       [input.orderId, deposit.depositId, deposit.address, amount.toString(), expiresAt, input.idempotencyKey]
