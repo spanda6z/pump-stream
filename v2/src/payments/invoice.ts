@@ -1,4 +1,4 @@
-import type { Pool, PoolClient } from "pg";
+import type { Pool } from "pg";
 
 export const SOL_LAMPORTS = 1_000_000_000n;
 export const STREAM_PRICE_LAMPORTS = SOL_LAMPORTS;
