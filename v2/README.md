@@ -2,9 +2,9 @@
 
 Stage 1 provides the PostgreSQL schema and order/payment/stream state machines.
 Stage 2 provides Solana mint validation and DexScreener public market metadata.
-Operational verification is RTMP credential possession only: the Telegram flow
-asks the user to send their Pump.fun RTMP URL (starting with `rtmps://` or
-`rtmp://`). It does not claim to prove token ownership. RTMP URLs/keys are
+Operational verification is RTMP credential possession only. The Telegram prompt
+is exactly: **📡 Send your Pump.fun RTMP URL (starts with rtmps:// or rtmp://).**
+It does not claim to prove token ownership. RTMP URLs/keys are
 secrets and must be encrypted at rest, never logged, and deleted after streaming.
 
 ## Stage 3 payment foundation
