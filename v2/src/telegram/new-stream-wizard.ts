@@ -47,6 +47,7 @@ export function registerNewStreamWizard(
   bot.action("v2:new", async ctx => {
     await ctx.answerCbQuery();
     const userId = await resolveUser(pool, ctx.from!.id);
+    if (vault) await vault.deletePendingCredential(userId).catch(() => undefined);
     const current = await sessions.load(userId);
     await sessions.save(userId, {
       step: "token_mint", activeOrderId: null, data: {}, version: current.version
