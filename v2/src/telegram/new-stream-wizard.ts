@@ -83,6 +83,7 @@ export function registerNewStreamWizard(
         }
         await ctx.reply("RTMP credential received. The message containing it was deleted. Your credential is held temporarily in the configured secret store; continue with your stream content.");
       } catch {
+        await vault.deletePendingCredential(userId).catch(() => undefined);
         await ctx.reply("I couldn't validate or securely store that RTMP URL. Please send a valid RTMP URL again. The submitted message was deleted.");
       }
       return;
