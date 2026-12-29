@@ -1,7 +1,7 @@
 import { Markup, type Context, type Telegraf } from "telegraf";
 import type { Pool } from "pg";
 import { DexScreenerTokenProvider, type TokenMarketSnapshot } from "../tokens/dexscreener.js";
-import { PostgresTelegramSessionStore, type TelegramSession } from "./session-store.js";
+import { PostgresTelegramSessionStore } from "./session-store.js";
 
 function userLabel(token: TokenMarketSnapshot): string {
   return [token.name, token.symbol ? `($${token.symbol})` : null].filter(Boolean).join(" ") || "Unknown token";
@@ -60,7 +60,7 @@ export function registerNewStreamWizard(
     const mint = ctx.message.text.trim();
     try {
       const token = await tokens.lookup(mint);
-      const saved = await sessions.save(userId, {
+      await sessions.save(userId, {
         ...session,
         step: "token_confirm",
         data: { mintAddress: token.mintAddress, snapshot: token }
