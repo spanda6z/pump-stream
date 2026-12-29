@@ -8,7 +8,7 @@ export type OrderStatus =
 const edges: Record<OrderStatus, OrderStatus[]> = {
   draft: ["awaiting_token_confirmation", "cancelled"],
   awaiting_token_confirmation: ["awaiting_creator_verification", "cancelled"],
-  awaiting_rtmp_credentials: ["awaiting_content", "cancelled"],
+  awaiting_creator_verification: ["awaiting_content", "cancelled"],
   awaiting_content: ["awaiting_moderation", "cancelled"],
   awaiting_moderation: ["awaiting_content", "awaiting_quote_confirmation", "cancelled"],
   awaiting_quote_confirmation: ["awaiting_payment", "awaiting_content", "cancelled"],
