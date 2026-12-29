@@ -25,6 +25,28 @@ integration, Telegram message deletion and log redaction are wired end-to-end.
 The custom copy for later wizard steps remains a product input and has not been
 invented in this stage.
 
+## Stage 9 RTMP credential handoff
+
+The wizard accepts an optional `PendingRtmpCredentialVault` implementation.
+When supplied, confirming a token advances to the exact prompt:
+
+> 📡 Send your Pump.fun RTMP URL (starts with rtmps:// or rtmp://).
+
+The handler attempts to delete the Telegram message before validation or storage.
+If deletion fails, it does not process or store the URL. It validates the scheme,
+rejects embedded user-info and fragments, encrypts the URL with AES-256-GCM,
+and sends only the encrypted envelope to the injected vault with a 15-minute
+TTL. The wizard session stores only a boolean indicating that a credential is
+pending, never the URL or ciphertext. `/cancel` and `/start` request pending
+credential deletion.
+
+The vault must implement the same encrypted-credential read/delete contract used
+by the stream worker and a promotion operation from user-scoped pending storage
+to stream-scoped storage. No concrete production vault adapter is included.
+Without an injected vault, the RTMP step remains disabled. Do not enable it in
+production until a managed secret-store adapter is configured and deletion,
+TTL, access control, worker promotion and cleanup have been integration-tested.
+
 ## Integration gates
 
 - The new-stream callback remains disabled until the custom token/verification copy and complete order wizard are supplied.
