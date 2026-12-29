@@ -4,8 +4,8 @@ import { transitionPayment } from "../src/state/payment-machine.js";
 import { applyHeartbeat, transitionStream } from "../src/state/stream-machine.js";
 
 describe("order machine", () => {
-  it("requires token validation", () => expect(() => transitionOrder("awaiting_token_confirmation", "awaiting_creator_verification")).toThrow(/Token/));
-  it("requires creator wallet signature", () => expect(() => transitionOrder("awaiting_creator_verification", "awaiting_content")).toThrow(/signature/));
+  it("requires token validation", () => expect(() => transitionOrder("awaiting_token_confirmation", "awaiting_rtmp_credentials")).toThrow(/Token/));
+  it("requires RTMP credential possession", () => expect(() => transitionOrder("awaiting_rtmp_credentials", "awaiting_content")).toThrow(/RTMP/));
   it("blocks unpaid queueing", () => expect(() => transitionOrder("payment_confirming", "queued")).toThrow(/payment/));
   it("allows paid queueing", () => expect(transitionOrder("payment_confirming", "queued", {paymentConfirmed:true})).toBe("queued"));
   it("blocks skipped states", () => expect(() => transitionOrder("awaiting_token_confirmation", "awaiting_content")).toThrow(/Invalid/));

@@ -1,8 +1,7 @@
-import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { assertSolanaAddress, decodeBase58 } from "../src/tokens/validation.js";
 import { DexScreenerTokenProvider } from "../src/tokens/dexscreener.js";
-import { verifyEd25519WalletMessage } from "../src/verification/wallet-challenge.js";
+import { decryptRtmpUrl, encryptRtmpUrl, validatePumpFunRtmpUrl } from "../src/verification/rtmp-credentials.js";
 
 function encodeBase58(input: Uint8Array): string {
   const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -28,23 +27,19 @@ describe("Solana address validation", () => {
   it("decodes leading zero bytes", () => expect(decodeBase58("111").length).toBe(3));
 });
 
-describe("creator wallet signature verification", () => {
-  it("accepts a valid Ed25519 signature from the expected wallet", () => {
-    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-    const rawPublicKey = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
-    const wallet = encodeBase58(rawPublicKey);
-    const message = "PumpStream test challenge";
-    const signature = encodeBase58(sign(null, Buffer.from(message), privateKey));
-    expect(verifyEd25519WalletMessage(wallet, message, signature)).toBe(true);
+describe("RTMP credential validation and encryption", () => {
+  const key = Buffer.alloc(32, 7).toString("base64");
+  it("accepts only rtmp and rtmps URLs", () => {
+    expect(validatePumpFunRtmpUrl("rtmps://live.example/stream/key")).toBe("rtmps://live.example/stream/key");
+    expect(validatePumpFunRtmpUrl("rtmp://live.example/stream/key")).toBe("rtmp://live.example/stream/key");
+    expect(() => validatePumpFunRtmpUrl("https://example.com/key")).toThrow(/rtmps/);
   });
-
-  it("rejects a signature made by a different wallet", () => {
-    const expected = generateKeyPairSync("ed25519");
-    const attacker = generateKeyPairSync("ed25519");
-    const wallet = encodeBase58(expected.publicKey.export({ format: "der", type: "spki" }).subarray(-32));
-    const message = "PumpStream test challenge";
-    const signature = encodeBase58(sign(null, Buffer.from(message), attacker.privateKey));
-    expect(verifyEd25519WalletMessage(wallet, message, signature)).toBe(false);
+  it("encrypts credentials and decrypts only with the correct key", () => {
+    const url = "rtmps://live.example/stream/secret-key";
+    const encrypted = encryptRtmpUrl(url, key);
+    expect(encrypted).not.toContain("secret-key");
+    expect(decryptRtmpUrl(encrypted, key)).toBe(url);
+    expect(() => decryptRtmpUrl(encrypted, Buffer.alloc(32, 8).toString("base64"))).toThrow();
   });
 });
 
@@ -55,7 +50,7 @@ describe("DexScreener lookup", () => {
       { chainId: "solana", pairAddress: "low", dexId: "raydium", baseToken: { address: MINT, name: "Pump Token", symbol: "PUMP" }, liquidity: { usd: 100 } },
       { chainId: "solana", pairAddress: "high", dexId: "raydium", baseToken: { address: MINT, name: "Pump Token", symbol: "PUMP" }, liquidity: { usd: 500 }, priceUsd: "0.12", marketCap: 120000, volume: { h24: 4000 } }
     ] }), { status: 200 }));
-    const provider = new DexScreenerTokenProvider(fetcher);
+    const provider = new DexScreenerTokenProvider(fetcher as unknown as typeof fetch);
     const result = await provider.lookup(MINT);
     expect(result.pairAddress).toBe("high");
     expect(result.marketCapUsd).toBe(120000);

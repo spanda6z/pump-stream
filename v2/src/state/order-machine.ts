@@ -1,5 +1,5 @@
 export type OrderStatus =
-  | "draft" | "awaiting_token_confirmation" | "awaiting_creator_verification"
+  | "draft" | "awaiting_token_confirmation" | "awaiting_rtmp_credentials"
   | "awaiting_content" | "awaiting_moderation" | "awaiting_quote_confirmation"
   | "awaiting_payment" | "payment_confirming" | "queued" | "starting"
   | "live" | "paused" | "stopping" | "completed" | "cancelled"
@@ -7,8 +7,8 @@ export type OrderStatus =
 
 const edges: Record<OrderStatus, OrderStatus[]> = {
   draft: ["awaiting_token_confirmation", "cancelled"],
-  awaiting_token_confirmation: ["awaiting_creator_verification", "cancelled"],
-  awaiting_creator_verification: ["awaiting_content", "cancelled"],
+  awaiting_token_confirmation: ["awaiting_rtmp_credentials", "cancelled"],
+  awaiting_rtmp_credentials: ["awaiting_content", "cancelled"],
   awaiting_content: ["awaiting_moderation", "cancelled"],
   awaiting_moderation: ["awaiting_content", "awaiting_quote_confirmation", "cancelled"],
   awaiting_quote_confirmation: ["awaiting_payment", "awaiting_content", "cancelled"],
@@ -24,12 +24,12 @@ const edges: Record<OrderStatus, OrderStatus[]> = {
 };
 
 export function transitionOrder(from: OrderStatus, to: OrderStatus, g: {
-  tokenValidated?: boolean; creatorWalletVerified?: boolean; contentApproved?: boolean;
+  tokenValidated?: boolean; rtmpCredentialsVerified?: boolean; contentApproved?: boolean;
   quoteAccepted?: boolean; paymentConfirmed?: boolean; refundEligible?: boolean; retryable?: boolean;
 } = {}): OrderStatus {
   if (!edges[from].includes(to)) throw new Error(`Invalid order transition: ${from} -> ${to}`);
-  if (to === "awaiting_creator_verification" && !g.tokenValidated) throw new Error("Token must be validated");
-  if (from === "awaiting_creator_verification" && to === "awaiting_content" && !g.creatorWalletVerified) throw new Error("Creator wallet signature required");
+  if (to === "awaiting_rtmp_credentials" && !g.tokenValidated) throw new Error("Token must be validated");
+  if (from === "awaiting_rtmp_credentials" && to === "awaiting_content" && !g.rtmpCredentialsVerified) throw new Error("RTMP credential possession required");
   if (to === "awaiting_quote_confirmation" && !g.contentApproved) throw new Error("Content must be approved");
   if (to === "awaiting_payment" && !g.quoteAccepted) throw new Error("Quote must be accepted");
   if (to === "queued" && !g.paymentConfirmed) throw new Error("Confirmed payment required");
