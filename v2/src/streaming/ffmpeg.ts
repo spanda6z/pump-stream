@@ -1,4 +1,4 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import type { Readable } from "node:stream";
 
 export type FfmpegConfig = {
@@ -31,16 +31,16 @@ export function startFfmpeg(config: FfmpegConfig): FfmpegSession {
       !Number.isInteger(fps) || fps < 1 || fps > 60) {
     throw new Error("Invalid FFmpeg output profile");
   }
-  const args = [
+  const overlayPath = escapeFilterPath(config.overlayTextPath);\n  const args = [
     "-hide_banner", "-nostdin", "-loglevel", "error", "-re",
     "-i", config.inputPath,
-    "-vf", `drawtext=textfile='${config.overlayTextPath}':reload=1:fontcolor=white:fontsize=22:box=1:boxcolor=black@0.55:boxborderw=12:x=24:y=24`,
+    "-vf", `drawtext=textfile='${overlayPath}':reload=1:fontcolor=white:fontsize=22:box=1:boxcolor=black@0.55:boxborderw=12:x=24:y=24`,
     "-r", String(fps), "-s", `${width}x${height}`,
     "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
     "-f", "flv", "pipe:1"
   ];
-  const child: ChildProcessWithoutNullStreams = spawn(binary, args, {
+  const child = spawn(binary, args, {
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true
   });
@@ -57,7 +57,7 @@ export function startFfmpeg(config: FfmpegConfig): FfmpegSession {
   };
 }
 
-async function stopChild(child: ChildProcessWithoutNullStreams): Promise<void> {
+function escapeFilterPath(value: string): string {\n  return value.replace(/\\\\/g, "\\\\\\\\").replace(/:/g, "\\\\:").replace(/\x27/g, "\\\\\x27").replace(/,/g, "\\\\,").replace(/\\[/g, "\\\\[").replace(/\\]/g, "\\\\]");\n}\n\nasync function stopChild(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
   child.kill("SIGTERM");
   await new Promise<void>(resolve => {
