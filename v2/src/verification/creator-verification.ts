@@ -41,7 +41,11 @@ export function verifyEd25519WalletSignature(
   }
 }
 
-export function creatorChallengeExpired(expiresAt: Date, now = new Date()): boolean {\n  return expiresAt.getTime() <= now.getTime();\n}\n\nexport interface CreatorChallenge {
+export function creatorChallengeExpired(expiresAt: Date, now = new Date()): boolean {
+  return expiresAt.getTime() <= now.getTime();
+}
+
+export interface CreatorChallenge {
   id: string;
   message: string;
   expiresAt: Date;
