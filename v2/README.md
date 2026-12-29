@@ -119,3 +119,19 @@ deletion of the Telegram message containing the credential, and log redaction
 are connected end-to-end. Custom message copy for the remaining wizard steps
 is still pending. Tests were added but have not been executed; no migration or
 deployment was performed.
+
+## Stage 9 RTMP credential handoff
+
+The Telegram wizard now supports an optional managed-vault contract for the RTMP
+credential step. When a vault is injected, the handler deletes the submitted
+Telegram message before processing it, validates the RTMP(S) URL, encrypts it
+with AES-256-GCM, and writes only the encrypted envelope to the vault with a
+15-minute TTL. The wizard session never stores the URL or ciphertext. Failed
+message deletion is fail-closed; `/cancel` and `/start` request pending-secret
+cleanup. The exact requested RTMP prompt is used.
+
+No concrete production vault adapter is included. RTMP collection stays disabled
+unless the application injects a vault implementing pending storage, promotion
+to stream-scoped storage, encrypted retrieval and deletion. Do not enable this
+in production until the adapter's TTL, access controls, worker integration and
+cleanup behavior are verified. Tests were added but have not been executed.
