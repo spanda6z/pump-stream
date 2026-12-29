@@ -15,19 +15,22 @@ async function resolveUser(pool:Pool,telegramId:number,username?:string,name?:st
 const status=(v:unknown)=>String(v??"unknown").replaceAll("_"," ");
 export function registerTelegramHandlers(bot:Telegraf<Context>,pool:Pool,vault?:PendingRtmpCredentialVault) {
   const sessions=new PostgresTelegramSessionStore(pool);
-  registerNewStreamWizard(bot,pool,undefined,vault);
   bot.use(async(ctx,next)=>{
     if(ctx.chat?.type==="private") return next();
     if(ctx.message||ctx.callbackQuery) await ctx.reply("Please use PumpStream in a private chat.");
   });
+  registerNewStreamWizard(bot,pool,undefined,vault);
   bot.start(async ctx=>{
     const userId=await resolveUser(pool,ctx.from!.id,ctx.from!.username,[ctx.from!.first_name,ctx.from!.last_name].filter(Boolean).join(" "));
     if(vault) await vault.deletePendingCredential(userId).catch(()=>undefined);
     await sessions.clear(userId);
-    await ctx.reply("PumpStream",Markup.inlineKeyboard([
-      [Markup.button.callback("Start a New Stream","v2:new")],
-      [Markup.button.callback("My Streams","v2:streams:0")]
-    ]));
+    await ctx.reply(
+      "Welcome to PumpStream!\n\nStream a video on your Pump.fun token's livestream page, with live token stats displayed over the video.\n\nChoose an option below to get started:",
+      Markup.inlineKeyboard([
+        [Markup.button.callback("Start a New Stream","v2:new")],
+        [Markup.button.callback("My Streams","v2:streams:0")]
+      ])
+    );
   });
   bot.action(/^v2:streams:(\d+)$/,async ctx=>{
     await ctx.answerCbQuery();
