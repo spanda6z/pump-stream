@@ -9,7 +9,7 @@ export type ObservedTransfer = {
 };
 
 export type PaymentUpdate = {
-  status: "partial" | "confirmed" | "overpaid" | "refund_pending";
+  status: "pending" | "partial" | "detected" | "confirmed" | "overpaid" | "expired" | "refund_pending" | "refunded" | "failed";
   receivedLamports: bigint;
   requiredLamports: bigint;
   orderId: string;
@@ -43,7 +43,7 @@ export async function applyObservedTransfer(
       return {
         status: p.status, receivedLamports: BigInt(p.received_amount_lamports),
         requiredLamports: BigInt(p.expected_amount_lamports), orderId: p.order_id
-      } as PaymentUpdate;
+      };
     }
 
     await client.query(
