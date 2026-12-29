@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { HttpPumpFunClient, parsePumpFunMint, PumpFunApiError, type PumpFunCoin } from "../tokens/pumpfun.js";
 import { PostgresTelegramSessionStore } from "./session-store.js";
 import { encryptRtmpUrl } from "../verification/rtmp-credentials.js";
+import { CreatorVerificationService } from "../verification/creator-verification.js";
 import type { PendingRtmpCredentialVault } from "../verification/rtmp-vault.js";
 
 export function formatTokenPreview(token: PumpFunCoin): string {
@@ -39,6 +40,7 @@ export function registerNewStreamWizard(
   vault?: PendingRtmpCredentialVault
 ): void {
   const sessions = new PostgresTelegramSessionStore(pool);
+  const creatorVerification = new CreatorVerificationService(pool);
 
   bot.action("v2:new", async ctx => {
     await ctx.answerCbQuery();
@@ -55,6 +57,26 @@ export function registerNewStreamWizard(
     if (!ctx.chat || ctx.chat.type !== "private") return;
     const userId = await resolveUser(pool, ctx.from!.id);
     const session = await sessions.load(userId);
+    if (session.step === "creator_signature") {
+      const signature = ctx.message.text.trim();
+      const challengeId = session.data.creatorChallengeId;
+      const challengeMessage = session.data.creatorChallengeMessage;
+      const token = session.data.confirmedToken as PumpFunCoin | undefined;
+      if (typeof challengeId !== "string" || typeof challengeMessage !== "string" || !token) {
+        await sessions.save(userId, { ...session, step: "idle", data: {} }, session.version);
+        await ctx.reply("Creator verification session expired. Start a new stream to try again.");
+        return;
+      }
+      const verified = await creatorVerification.verifyMessage(challengeId, userId, challengeMessage, signature);
+      if (!verified) {
+        await ctx.reply("Verification failed: signature doesn't match the creator wallet or the challenge expired. Send the signature for the exact message above, or /cancel.");
+        return;
+      }
+      await sessions.save(userId, { ...session, step: "idle", data: { confirmedToken: token, creatorVerified: true } }, session.version);
+      await ctx.reply(`Creator verified. Wallet ${token.creator} matches the creator of ${token.symbol}.`);
+      return;
+    }
+
     if (session.step === "rtmp_url" && vault) {
       const submittedUrl = ctx.message.text;
       try {
@@ -115,11 +137,27 @@ export function registerNewStreamWizard(
       return ctx.reply("There is no token awaiting confirmation. Start a new stream to try again.");
     }
     const token = session.data.snapshot as PumpFunCoin;
+    const stored = await pool.query(
+      `INSERT INTO tokens (mint_address, name, ticker, creator_wallet, metadata, metadata_source, last_fetched_at, submitted_by)
+       VALUES ($1,$2,$3,$4,$5::jsonb,'pump.fun',now(),$6)
+       ON CONFLICT (mint_address) DO UPDATE SET name=EXCLUDED.name, ticker=EXCLUDED.ticker,
+         metadata=EXCLUDED.metadata, metadata_source='pump.fun', last_fetched_at=now(), updated_at=now()
+       WHERE tokens.creator_wallet=EXCLUDED.creator_wallet
+       RETURNING id`,
+      [token.mint, token.name, token.symbol, token.creator, JSON.stringify(token), userId]
+    );
+    if (!stored.rowCount) {
+      await ctx.reply("Pump.fun creator data changed or conflicts with the stored token record. Please look up the token again or contact support.");
+      return;
+    }
+    const challenge = await creatorVerification.issueForToken(userId, token.mint, token.creator);
     await sessions.save(userId, {
       ...session,
-      step: "idle",
-      data: { confirmedToken: token }
+      step: "creator_signature",
+      data: { confirmedToken: token, creatorChallengeId: challenge.id, creatorChallengeMessage: challenge.message }
     }, session.version);
-    await ctx.reply(`Token confirmed: $${token.symbol}. Creator wallet: ${token.creator}. Creator signature verification is the next step; no stream order has been created yet.`);
+    await ctx.reply(
+      `Token confirmed: ${token.symbol}. Only the Pump.fun creator wallet can verify this token. Sign this message with that wallet, then paste the resulting signature here:\n\n${challenge.message}\n\nSigning a message costs nothing. Do not approve a transaction or share a seed phrase/private key.`
+    );
   });
 }
