@@ -57,6 +57,14 @@ export class CreatorVerificationService {
 
   async issue(userId: string, orderId: string, expectedWallet: string): Promise<CreatorChallenge> {
     if (decodeBase58(expectedWallet).length !== 32) throw new Error("Invalid creator wallet");
+    const order = await this.pool.query(
+      `SELECT o.id FROM orders o
+       JOIN tokens t ON t.id=o.token_id
+       WHERE o.id=$1 AND o.user_id=$2 AND o.status='awaiting_creator_verification'
+         AND t.creator_wallet=$3`,
+      [orderId, userId, expectedWallet]
+    );
+    if (!order.rowCount) throw new Error("Order, user, and Pump.fun creator wallet do not match");
     const randomCode = randomBytes(32).toString("base64url");
     const message = buildCreatorChallenge(randomCode);
     const expiresAt = new Date(this.now().getTime() + 10 * 60 * 1000);
