@@ -41,7 +41,7 @@ export function verifyEd25519WalletSignature(
   }
 }
 
-export interface CreatorChallenge {
+export function creatorChallengeExpired(expiresAt: Date, now = new Date()): boolean {\n  return expiresAt.getTime() <= now.getTime();\n}\n\nexport interface CreatorChallenge {
   id: string;
   message: string;
   expiresAt: Date;
@@ -71,42 +71,18 @@ export class CreatorVerificationService {
     return { id: String(result.rows[0].id), message, expiresAt };
   }
 
-  async verify(challengeId: string, userId: string, signatureBase58: string): Promise<boolean> {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      const result = await client.query(
-        `SELECT expected_wallet, message_hash, expires_at, consumed_at
-         FROM verification_challenges WHERE id=$1 AND user_id=$2 FOR UPDATE`,
-        [challengeId, userId]
-      );
-      if (!result.rowCount) { await client.query("ROLLBACK"); return false; }
-      const challenge = result.rows[0];
-      if (challenge.consumed_at || new Date(challenge.expires_at).getTime() <= this.now().getTime()) {
-        await client.query("ROLLBACK");
-        return false;
-      }
-      // The exact message is reconstructed from the stored hash only after the caller supplies it
-      // through verifyMessage; use verifyWithMessage for the signature check.
-      await client.query("ROLLBACK");
-      return false;
-    } finally {
-      client.release();
-    }
-  }
-
   async verifyMessage(challengeId: string, userId: string, message: string, signatureBase58: string): Promise<boolean> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
       const result = await client.query(
-        `SELECT expected_wallet, message_hash, expires_at, consumed_at
+        `SELECT expected_wallet, message_hash, expires_at, consumed_at, order_id, attempt_count
          FROM verification_challenges WHERE id=$1 AND user_id=$2 FOR UPDATE`,
         [challengeId, userId]
       );
       if (!result.rowCount) { await client.query("ROLLBACK"); return false; }
       const row = result.rows[0];
-      if (row.consumed_at || new Date(row.expires_at).getTime() <= this.now().getTime()
+      if (row.consumed_at || Number(row.attempt_count) >= 5 || new Date(row.expires_at).getTime() <= this.now().getTime()
           || createHash("sha256").update(message).digest("hex") !== row.message_hash
           || !verifyEd25519WalletSignature(row.expected_wallet, message, signatureBase58)) {
         await client.query(
@@ -126,7 +102,7 @@ export class CreatorVerificationService {
         `UPDATE orders SET creator_wallet=$2, creator_verified_at=now(),
          creator_verification_method='wallet_signature', status='awaiting_content', updated_at=now()
          WHERE id=$1 AND user_id=$3 AND status='awaiting_creator_verification'`,
-        [row.order_id ?? null, row.expected_wallet, userId]
+        [row.order_id, row.expected_wallet, userId]
       );
       await client.query("COMMIT");
       return true;
