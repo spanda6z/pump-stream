@@ -48,71 +48,73 @@ const packageKeyboard = Markup.inlineKeyboard(
   ]),
 );
 
+const welcomeText =
+  'WELCOME TO PUMPSTREAM. Turn your token into a live promotion!\\n\\n' +
+  '• Video streaming to your Pump.fun token page\\n' +
+  '• Live token stats displayed over your video\\n' +
+  '• Easy stream management\\n' +
+  '• Secure Solana payments\\n' +
+  '• Stream and payment tracking\\n\\n' +
+  'We will never ask for your seed phrase or private key.';
+
+const homeKeyboard = Markup.inlineKeyboard([
+  [Markup.button.callback('Start a New Stream', 'home:new'), Markup.button.callback('My Streams', 'home:streams')],
+  [Markup.button.callback('View Packages', 'home:packages'), Markup.button.callback('Help', 'home:help')],
+]);
+
+async function editPanel(ctx: Ctx, text: string, keyboard?: ReturnType<typeof Markup.inlineKeyboard>): Promise<void> {
+  try {
+    await ctx.editMessageText(text, keyboard);
+  } catch (error) {
+    const message = (error as Error).message ?? '';
+    if (!message.includes('message is not modified')) throw error;
+  }
+}
+
 bot.start(async (ctx) => {
   ctx.session = {};
-  await ctx.reply(
-    'WELCOME TO PUMPSTREAM. Turn your token into a live promotion!\n\n' +
-      '• Video streaming to your Pump.fun token page\n' +
-      '• Live token stats displayed over your video\n' +
-      '• Easy stream management\n' +
-      '• Secure Solana payments\n' +
-      '• Stream and payment tracking\n\n' +
-      'We will never ask for your seed phrase or private key.',
-    Markup.inlineKeyboard([
-      [
-        Markup.button.callback('Start a New Stream', 'home:new'),
-        Markup.button.callback('My Streams', 'home:streams'),
-      ],
-      [
-        Markup.button.callback('View Packages', 'home:packages'),
-        Markup.button.callback('Help', 'home:help'),
-      ],
-    ]),
-  );
+  await ctx.reply(welcomeText, homeKeyboard);
 });
 
 bot.action('home:new', async (ctx) => {
   await ctx.answerCbQuery();
   ctx.session.edit = undefined;
-  await ctx.reply('Choose a package:', packageKeyboard);
+  await editPanel(ctx, 'NEW STREAM\\n\\nChoose your streaming duration to continue. Token details, creator verification, content and payment follow.', packageKeyboard);
 });
 
 bot.action('home:packages', async (ctx) => {
   await ctx.answerCbQuery();
-  await ctx.reply('Available streaming package:', packageKeyboard);
+  await editPanel(ctx, 'AVAILABLE STREAMING PACKAGES\\n\\nChoose a duration to view the current offer.', packageKeyboard);
 });
 
 bot.action('home:help', async (ctx) => {
   await ctx.answerCbQuery();
-  await ctx.reply(
-    'PumpStream help\n\n' +
-      '1. Tap Start a New Stream and choose a package.\n' +
-      '2. Follow the prompts to provide your video and stream details.\n' +
-      '3. Complete the Solana payment shown by the bot.\n\n' +
-      'Use /cancel to cancel the current setup step. Use My Streams to view your orders.',
+  await editPanel(
+    ctx,
+    'PUMPSTREAM HELP\\n\\n' +
+      'Start a New Stream to begin setup. You will be guided through duration, token details, creator verification, content and payment.\\n\\n' +
+      'Use /cancel to stop an unfinished setup. My Streams opens your stream dashboard.\\n\\n' +
+      'PumpStream will never ask for your seed phrase or private key.',
+    Markup.inlineKeyboard([[Markup.button.callback('‹ Back to Home', 'home:back')]]),
   );
+});
+
+bot.action('home:back', async (ctx) => {
+  await ctx.answerCbQuery();
+  await editPanel(ctx, welcomeText, homeKeyboard);
 });
 
 bot.action('home:streams', async (ctx) => {
   await ctx.answerCbQuery();
   const orders = userOrders(ctx.from.id);
-  if (!orders.length) return ctx.reply("You haven't run any streams yet.", Markup.inlineKeyboard([
+  if (!orders.length) return editPanel(ctx, "MY STREAMS\\n\\nYou haven't run any streams yet.", Markup.inlineKeyboard([
     [Markup.button.callback('Start a New Stream', 'home:new')],
+    [Markup.button.callback('‹ Back to Home', 'home:back')],
   ]));
-  for (const order of orders) await ctx.reply(card(order), dashboardKeyboard(order));
-});
-
-bot.action(/^pkg:(h24)$/, async (ctx) => {
-  await ctx.answerCbQuery();
-  const previous = ctx.session.orderId ? getOrder(ctx.session.orderId) : undefined;
-  if (previous?.status === 'DRAFT') closeOrder(previous.id, 'CANCELLED');
-  if (reservedSlots() >= config.maxStreams) {
-    await ctx.reply('All streaming slots are busy right now. Please try again later. You have not been charged.');
-    return;
-  }
-  const order = createOrder(ctx.from.id, ctx.chat!.id, ctx.match[1] as PackageId);
-  ctx.session = { orderId: order.id };
-  await ctx.reply(`Order #${order.id}: ${PACKAGES[order.package_id].label}\n\n${askMedia}`);
+  await editPanel(ctx, 'MY STREAMS\\n\\n' + orders.map(card).join('\\n\\n'), Markup.inlineKeyboard([
+    ...orders.map(order => [Markup.button.callback('Manage #' + order.id, 'view:' + order.id)]),
+    [Markup.button.callback('‹ Back to Home', 'home:back')],
+  ]));
 });
 
 function draft(ctx: Ctx): Order | undefined {
