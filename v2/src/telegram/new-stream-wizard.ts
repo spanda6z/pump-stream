@@ -1,6 +1,6 @@
 import { Markup, type Context, type Telegraf } from "telegraf";
 import type { Pool } from "pg";
-import { HttpPumpFunClient, parsePumpFunMint, type PumpFunCoin } from "../tokens/pumpfun.js";
+import { HttpPumpFunClient, parsePumpFunMint, PumpFunApiError, type PumpFunCoin } from "../tokens/pumpfun.js";
 import { PostgresTelegramSessionStore } from "./session-store.js";
 import { encryptRtmpUrl } from "../verification/rtmp-credentials.js";
 import type { PendingRtmpCredentialVault } from "../verification/rtmp-vault.js";
@@ -100,7 +100,10 @@ export function registerNewStreamWizard(
         [Markup.button.callback("Enter another mint", "v2:new")]
       ]));
     } catch (error) {
-      await ctx.reply("That doesn't look like a valid Pump.fun token address. Check it and send it again.");
+      const invalidInput = !(error instanceof PumpFunApiError);
+      await ctx.reply(invalidInput
+        ? "That doesn't look like a valid Pump.fun token address. Check it and send it again."
+        : "Pump.fun token data is temporarily unavailable. Please try again shortly.");
     }
   });
 
