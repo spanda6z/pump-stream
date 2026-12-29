@@ -6,7 +6,10 @@ import { applyHeartbeat, transitionStream } from "../src/state/stream-machine.js
 describe("order machine", () => {
   it("requires token validation", () => expect(() => transitionOrder("awaiting_token_confirmation", "awaiting_creator_verification")).toThrow(/Token/));
   
-  it("requires creator wallet verification before content", () => {\n    expect(() => transitionOrder("awaiting_creator_verification", "awaiting_content")).toThrow(/Creator wallet/);\n    expect(transitionOrder("awaiting_creator_verification", "awaiting_content", {creatorVerified:true})).toBe("awaiting_content");\n  });\n  it("blocks unpaid queueing", () => expect(() => transitionOrder("payment_confirming", "queued")).toThrow(/payment/));
+  it("requires creator wallet verification before content", () => {
+    expect(() => transitionOrder("awaiting_creator_verification", "awaiting_content")).toThrow(/Creator wallet/);
+    expect(transitionOrder("awaiting_creator_verification", "awaiting_content", {creatorVerified:true})).toBe("awaiting_content");
+  });\n  it("blocks unpaid queueing", () => expect(() => transitionOrder("payment_confirming", "queued")).toThrow(/payment/));
   it("allows paid queueing", () => expect(transitionOrder("payment_confirming", "queued", {paymentConfirmed:true})).toBe("queued"));
   it("blocks skipped states", () => expect(() => transitionOrder("awaiting_token_confirmation", "awaiting_content")).toThrow(/Invalid/));
 });
