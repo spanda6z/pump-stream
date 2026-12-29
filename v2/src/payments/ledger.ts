@@ -36,7 +36,7 @@ export async function applyObservedTransfer(
     if (!found.rowCount) throw new Error("Payment not found");
     const p = found.rows[0];
     const duplicate = await client.query(
-      "SELECT id FROM payment_transactions WHERE signature=$1", [transfer.signature]
+      "SELECT id,payment_id FROM payment_transactions WHERE signature=$1", [transfer.signature]
     );
     if (duplicate.rowCount) {
       await client.query("ROLLBACK");
