@@ -5,6 +5,8 @@ ALTER TYPE order_status RENAME VALUE 'awaiting_rtmp_credentials' TO 'awaiting_cr
 ALTER TABLE orders RENAME COLUMN rtmp_credentials_verified_at TO creator_verified_at;
 ALTER TABLE orders ADD COLUMN creator_wallet TEXT;
 ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_creator_verification_method_check;
+UPDATE orders SET creator_verification_method = NULL, creator_verified_at = NULL
+WHERE creator_verification_method = 'rtmp_credential_possession';
 ALTER TABLE orders ADD CONSTRAINT orders_creator_verification_method_check
   CHECK (creator_verification_method IS NULL OR creator_verification_method = 'wallet_signature');
 
@@ -30,6 +32,3 @@ CREATE INDEX verification_challenges_expiry_idx
 CREATE INDEX verification_challenges_order_idx
   ON verification_challenges(order_id, created_at DESC);
 
--- Legacy RTMP credential possession must never be recorded as creator verification.
-UPDATE orders SET creator_verification_method = NULL, creator_verified_at = NULL
-WHERE creator_verification_method = 'rtmp_credential_possession';
