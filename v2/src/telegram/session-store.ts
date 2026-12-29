@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-export type WizardStep = "idle"|"token_mint"|"token_confirm"|"rtmp_url"|"content"|"overlay"|"duration"|"quote_confirm"|"payment_wait";
+export type WizardStep = "idle"|"token_mint"|"token_confirm"|"creator_signature"|"rtmp_url"|"content"|"overlay"|"duration"|"quote_confirm"|"payment_wait";
 export type TelegramSession = { step: WizardStep; activeOrderId: string|null; data: Record<string,unknown>; version: number };
 const EMPTY: Omit<TelegramSession,"version"> = { step:"idle",activeOrderId:null,data:{} };
 export class PostgresTelegramSessionStore {
@@ -9,7 +9,7 @@ export class PostgresTelegramSessionStore {
     if(!r.rowCount) return {...EMPTY,data:{},version:0};
     const row=r.rows[0], c=row.context&&typeof row.context==="object"?row.context:{};
     const step=String(row.state) as WizardStep;
-    if(!["idle","token_mint","token_confirm","rtmp_url","content","overlay","duration","quote_confirm","payment_wait"].includes(step))
+    if(!["idle","token_mint","token_confirm","creator_signature","rtmp_url","content","overlay","duration","quote_confirm","payment_wait"].includes(step))
       return {...EMPTY,data:{},version:Number(row.version)};
     return {step,activeOrderId:typeof c.activeOrderId==="string"?c.activeOrderId:null,
       data:c.data&&typeof c.data==="object"?c.data:{},version:Number(row.version)};
