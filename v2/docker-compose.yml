@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: pumpstream
+      POSTGRES_USER: pumpstream
+      POSTGRES_PASSWORD: pumpstream
+    ports: ["5432:5432"]
+    volumes: ["pumpstream_pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pumpstream -d pumpstream"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  pumpstream_pgdata:
