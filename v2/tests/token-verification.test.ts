@@ -50,7 +50,7 @@ describe("DexScreener lookup", () => {
       { chainId: "solana", pairAddress: "low", dexId: "raydium", baseToken: { address: MINT, name: "Pump Token", symbol: "PUMP" }, liquidity: { usd: 100 } },
       { chainId: "solana", pairAddress: "high", dexId: "raydium", baseToken: { address: MINT, name: "Pump Token", symbol: "PUMP" }, liquidity: { usd: 500 }, priceUsd: "0.12", marketCap: 120000, volume: { h24: 4000 } }
     ] }), { status: 200 }));
-    const provider = new DexScreenerTokenProvider(fetcher);
+    const provider = new DexScreenerTokenProvider(fetcher as unknown as typeof fetch);
     const result = await provider.lookup(MINT);
     expect(result.pairAddress).toBe("high");
     expect(result.marketCapUsd).toBe(120000);
