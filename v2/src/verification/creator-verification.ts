@@ -59,6 +59,27 @@ export function buildCreatorChallenge(randomCode: string): string {
 export class CreatorVerificationService {
   constructor(private readonly pool: Pool, private readonly now: () => Date = () => new Date()) {}
 
+  async issueForToken(userId: string, tokenMint: string, expectedWallet: string): Promise<CreatorChallenge> {
+    if (decodeBase58(expectedWallet).length !== 32) throw new Error("Invalid creator wallet");
+    const token = await this.pool.query(
+      "SELECT id FROM tokens WHERE mint_address=$1 AND creator_wallet=$2",
+      [tokenMint, expectedWallet]
+    );
+    if (!token.rowCount) throw new Error("Token and Pump.fun creator wallet do not match");
+    const randomCode = randomBytes(32).toString("base64url");
+    const message = buildCreatorChallenge(randomCode);
+    const expiresAt = new Date(this.now().getTime() + 10 * 60 * 1000);
+    const nonceHash = createHash("sha256").update(randomCode).digest("hex");
+    const messageHash = createHash("sha256").update(message).digest("hex");
+    const result = await this.pool.query(
+      `INSERT INTO verification_challenges
+       (user_id, order_id, token_mint, expected_wallet, nonce_hash, message_hash, expires_at)
+       VALUES ($1,NULL,$2,$3,$4,$5,$6) RETURNING id`,
+      [userId, tokenMint, expectedWallet, nonceHash, messageHash, expiresAt]
+    );
+    return { id: String(result.rows[0].id), message, expiresAt };
+  }
+
   async issue(userId: string, orderId: string, expectedWallet: string): Promise<CreatorChallenge> {
     if (decodeBase58(expectedWallet).length !== 32) throw new Error("Invalid creator wallet");
     const order = await this.pool.query(
@@ -110,13 +131,15 @@ export class CreatorVerificationService {
         [challengeId]
       );
       if (!consumed.rowCount) { await client.query("ROLLBACK"); return false; }
-      const orderUpdate = await client.query(
-        `UPDATE orders SET creator_wallet=$2, creator_verified_at=now(),
-         creator_verification_method='wallet_signature', status='awaiting_content', updated_at=now()
-         WHERE id=$1 AND user_id=$3 AND status='awaiting_creator_verification' RETURNING id`,
-        [row.order_id, row.expected_wallet, userId]
-      );
-      if (!orderUpdate.rowCount) { await client.query("ROLLBACK"); return false; }
+      if (row.order_id) {
+        const orderUpdate = await client.query(
+          `UPDATE orders SET creator_wallet=$2, creator_verified_at=now(),
+           creator_verification_method='wallet_signature', status='awaiting_content', updated_at=now()
+           WHERE id=$1 AND user_id=$3 AND status='awaiting_creator_verification' RETURNING id`,
+          [row.order_id, row.expected_wallet, userId]
+        );
+        if (!orderUpdate.rowCount) { await client.query("ROLLBACK"); return false; }
+      }
       await client.query("COMMIT");
       return true;
     } catch (error) {
