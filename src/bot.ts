@@ -51,16 +51,22 @@ const packageKeyboard = Markup.inlineKeyboard(
 bot.start(async (ctx) => {
   ctx.session = {};
   await ctx.reply(
-    'WELCOME TO PUMPSTREAM. Turn your token into a live promotion!\\n\\n' +
-      '• Video streaming to your Pump.fun token page\\n' +
-      '• Live token stats displayed over your video\\n' +
-      '• Easy stream management\\n' +
-      '• Secure Solana payments\\n' +
-      '• Stream and payment tracking\\n\\n' +
+    'WELCOME TO PUMPSTREAM. Turn your token into a live promotion!\n\n' +
+      '• Video streaming to your Pump.fun token page\n' +
+      '• Live token stats displayed over your video\n' +
+      '• Easy stream management\n' +
+      '• Secure Solana payments\n' +
+      '• Stream and payment tracking\n\n' +
       'We will never ask for your seed phrase or private key.',
     Markup.inlineKeyboard([
-      [Markup.button.callback('Start a New Stream', 'home:new')],
-      [Markup.button.callback('My Streams', 'home:streams')],
+      [
+        Markup.button.callback('Start a New Stream', 'home:new'),
+        Markup.button.callback('My Streams', 'home:streams'),
+      ],
+      [
+        Markup.button.callback('View Packages', 'home:packages'),
+        Markup.button.callback('Help', 'home:help'),
+      ],
     ]),
   );
 });
@@ -69,6 +75,22 @@ bot.action('home:new', async (ctx) => {
   await ctx.answerCbQuery();
   ctx.session.edit = undefined;
   await ctx.reply('Choose a package:', packageKeyboard);
+});
+
+bot.action('home:packages', async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.reply('Available streaming package:', packageKeyboard);
+});
+
+bot.action('home:help', async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.reply(
+    'PumpStream help\n\n' +
+      '1. Tap Start a New Stream and choose a package.\n' +
+      '2. Follow the prompts to provide your video and stream details.\n' +
+      '3. Complete the Solana payment shown by the bot.\n\n' +
+      'Use /cancel to cancel the current setup step. Use My Streams to view your orders.',
+  );
 });
 
 bot.action('home:streams', async (ctx) => {
