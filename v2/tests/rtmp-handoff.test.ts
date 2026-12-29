@@ -26,7 +26,9 @@ describe("RTMP handoff safety", () => {
     expect(envelope).not.toContain("stream-key");
     expect(decryptRtmpUrl(envelope, key)).toBe("rtmps://live.example/app/stream-key");
     const parts = envelope.split(".");
-    parts[2] = `${parts[2]}A`;
+    const ciphertext = Buffer.from(parts[2]!, "base64url");
+    ciphertext[0] = ciphertext[0]! ^ 1;
+    parts[2] = ciphertext.toString("base64url");
     expect(() => decryptRtmpUrl(parts.join("."), key)).toThrow();
   });
 });
