@@ -32,3 +32,21 @@ invented in this stage.
 - No QR image is rendered by this handler; it presents a copyable deposit address as text.
 - Payment confirmation must come from the on-chain payment ledger, never from a Telegram callback.
 - Keep the V2 bot token and database separate from the legacy production bot.
+
+## Stage 9 RTMP credential handoff
+
+The wizard accepts an optional `PendingRtmpCredentialVault` implementation.
+When supplied, confirming a token advances to the exact prompt:
+
+> 📡 Send your Pump.fun RTMP URL (starts with rtmps:// or rtmp://).
+
+The handler deletes the submitted Telegram message before validation or storage.
+If deletion fails, it does not process or store the URL. It validates the scheme,
+rejects embedded user-info and fragments, encrypts the URL with AES-256-GCM,
+and sends only the encrypted envelope to the injected vault with a 15-minute
+TTL. The wizard session stores only a pending boolean, never the URL or
+ciphertext. `/cancel` and `/start` request pending credential deletion.
+
+No concrete production vault adapter is included. Do not enable RTMP collection
+in production until the adapter's TTL, access control, worker promotion and
+cleanup have been integration-tested.
