@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { listUserStreams, getUserStreamDetail } from "../dashboard/queries.js";
 import { PostgresTelegramSessionStore } from "./session-store.js";
 import { registerNewStreamWizard } from "./new-stream-wizard.js";
+import type { PendingRtmpCredentialVault } from "../verification/rtmp-vault.js";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 async function resolveUser(pool:Pool,telegramId:number,username?:string,name?:string) {
   const r=await pool.query(`INSERT INTO users(telegram_id,username,display_name) VALUES($1,$2,$3)
@@ -12,15 +13,16 @@ async function resolveUser(pool:Pool,telegramId:number,username?:string,name?:st
   return String(r.rows[0].id);
 }
 const status=(v:unknown)=>String(v??"unknown").replaceAll("_"," ");
-export function registerTelegramHandlers(bot:Telegraf<Context>,pool:Pool) {
+export function registerTelegramHandlers(bot:Telegraf<Context>,pool:Pool,vault?:PendingRtmpCredentialVault) {
   const sessions=new PostgresTelegramSessionStore(pool);
-  registerNewStreamWizard(bot,pool);
+  registerNewStreamWizard(bot,pool,undefined,vault);
   bot.use(async(ctx,next)=>{
     if(ctx.chat?.type==="private") return next();
     if(ctx.message||ctx.callbackQuery) await ctx.reply("Please use PumpStream in a private chat.");
   });
   bot.start(async ctx=>{
     const userId=await resolveUser(pool,ctx.from!.id,ctx.from!.username,[ctx.from!.first_name,ctx.from!.last_name].filter(Boolean).join(" "));
+    if(vault) await vault.deletePendingCredential(userId).catch(()=>undefined);
     await sessions.clear(userId);
     await ctx.reply("PumpStream",Markup.inlineKeyboard([
       [Markup.button.callback("Start a New Stream","v2:new")],
@@ -60,6 +62,7 @@ export function registerTelegramHandlers(bot:Telegraf<Context>,pool:Pool) {
   });
   bot.command("cancel",async ctx=>{
     const userId=await resolveUser(pool,ctx.from!.id,ctx.from!.username,[ctx.from!.first_name,ctx.from!.last_name].filter(Boolean).join(" "));
+    if(vault) await vault.deletePendingCredential(userId).catch(()=>undefined);
     await sessions.clear(userId);
     await ctx.reply("Current setup session cleared. Existing paid streams are not changed.");
   });
