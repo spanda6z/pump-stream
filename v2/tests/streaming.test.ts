@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderOverlayText } from "../src/streaming/overlay.js";
+import { calculateHeartbeat } from "../src/streaming/billing.js";
 import { transitionStream, applyHeartbeat } from "../src/state/stream-machine.js";
 
 describe("live stats overlay", () => {
@@ -25,5 +26,11 @@ describe("stream lifecycle policy", () => {
   it("does not bill reconnect downtime", () => {
     expect(applyHeartbeat(3600, 60, "live")).toBe(3540);
     expect(applyHeartbeat(3600, 60, "reconnecting")).toBe(3600);
+  });
+  it("adds only live intervals to paid duration", () => {
+    expect(calculateHeartbeat({ elapsedSeconds: 60, remainingSeconds: 3600, liveSeconds: 0, downtimeSeconds: 0, status: "live" }))
+      .toEqual({ remainingSeconds: 3540, liveSeconds: 60, downtimeSeconds: 0 });
+    expect(calculateHeartbeat({ elapsedSeconds: 90, remainingSeconds: 3540, liveSeconds: 60, downtimeSeconds: 0, status: "reconnecting" }))
+      .toEqual({ remainingSeconds: 3540, liveSeconds: 60, downtimeSeconds: 90 });
   });
 });
