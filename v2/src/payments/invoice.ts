@@ -66,7 +66,7 @@ export async function createInvoice(input: {
        VALUES ($1,'pending','managed',$2,$3,$4,$5)
        ON CONFLICT (order_id) DO NOTHING
        RETURNING id,order_id,deposit_address,expected_amount_lamports,expires_at,status`,
-      [input.orderId, deposit.depositId, deposit.address, amount.toString(), expiresAt]
+      [input.orderId, deposit.depositId, deposit.address, amount.toString(), expiresAt, input.idempotencyKey]
     );
     let result = inserted.rows[0];
     if (!result) {
