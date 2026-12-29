@@ -1,18 +1,21 @@
-# Telegram V2 adapter
+# Telegram adapter
 
-Isolated Telegraf adapter; start as a separate V2 process. It does not import or
-replace the legacy root bot.
+The V2 Telegram adapter is private-chat-only and uses PostgreSQL-backed wizard sessions. It provides `/start`, `/my_streams`, `/cancel`, user-scoped stream listing and stream detail reads.
 
-Current routes: /start, /my_streams, /cancel, stream list and detail callbacks.
-Wizard sessions use PostgreSQL fsm_sessions with optimistic version checks.
-Telegram identities are resolved server-side to internal UUIDs. Non-private
-messages receive a private-chat reminder.
+## Payment invoice handler
 
-New-order setup intentionally does not create an order yet. Token lookup, RTMP
-collection, media upload, moderation, quote confirmation, invoice creation and
-live controls require provider integrations and approved copy. Do not collect
-RTMP credentials until encrypted persistence, secret-store handling, message
-deletion and log redaction are wired end-to-end.
+`registerPaymentHandler(bot, pool, provider)` is an optional handler registration for an already-created order in `awaiting_payment`. It:
+- checks the Telegram user is active and owns the order;
+- checks the quote has not expired;
+- requests an idempotent, per-order deposit address from the injected managed-custody adapter;
+- displays the fixed 1 SOL amount, deposit address and 15-minute invoice expiry.
 
-Do not run this adapter against production until a separate V2 bot token,
-database and deployment have been configured and reviewed.
+Register it from the application composition root only after a production custody provider is configured. The handler does not scan Solana, confirm transfers, issue refunds, or mark an order paid. Those operations remain the responsibility of the payment monitor and reconciliation service. No custody private keys or seed phrases belong in this application.
+
+## Integration gates
+
+- The new-stream callback remains disabled until the custom token/verification copy and complete order wizard are supplied.
+- Do not collect RTMP credentials until encrypted persistence, secret-store integration, deletion of the Telegram message, and log redaction are wired end-to-end.
+- No QR image is rendered by this handler; it presents a copyable deposit address as text.
+- Payment confirmation must come from the on-chain payment ledger, never from a Telegram callback.
+- Keep the V2 bot token and database separate from the legacy production bot.
