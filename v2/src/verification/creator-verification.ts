@@ -98,12 +98,13 @@ export class CreatorVerificationService {
         [challengeId]
       );
       if (!consumed.rowCount) { await client.query("ROLLBACK"); return false; }
-      await client.query(
+      const orderUpdate = await client.query(
         `UPDATE orders SET creator_wallet=$2, creator_verified_at=now(),
          creator_verification_method='wallet_signature', status='awaiting_content', updated_at=now()
-         WHERE id=$1 AND user_id=$3 AND status='awaiting_creator_verification'`,
+         WHERE id=$1 AND user_id=$3 AND status='awaiting_creator_verification' RETURNING id`,
         [row.order_id, row.expected_wallet, userId]
       );
+      if (!orderUpdate.rowCount) { await client.query("ROLLBACK"); return false; }
       await client.query("COMMIT");
       return true;
     } catch (error) {
