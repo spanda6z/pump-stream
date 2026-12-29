@@ -1,17 +1,31 @@
-# PumpStream V2 — Stage 1
+# PumpStream V2 — Stage 1 and Stage 2
 
-Stage 1 includes the PostgreSQL schema, order/payment/stream state machines, and unit tests.
+Stage 1 contains the PostgreSQL schema and order/payment/stream state machines.
+Stage 2 adds Solana mint-address validation, DexScreener market metadata lookup,
+and a one-time Ed25519 creator-wallet challenge flow.
 
-## Defaults used for this draft
-- Wallet signatures establish creator ownership. RTMP credentials prove possession only.
-- Confirmed payment followed by unrecoverable startup failure defaults to a full refund.
-- Underpayment top-ups are accepted only before the original 15-minute invoice expiry.
-- Only confirmed live time is billable; reconnect downtime does not consume purchased time.
+## Stage 2 boundaries
 
-## Requirements
-Node.js 20+, npm 10+, PostgreSQL 15+.
+- DexScreener is used only for public market/pair metadata (name, symbol, price,
+  liquidity, market cap, FDV and volume). It is not treated as a source of token
+  creator ownership.
+- The creator wallet challenge can only be issued when `tokens.creator_wallet`
+  has already been populated by a trusted creator-metadata resolver. No such
+  Pump.fun resolver is assumed or implemented in this stage.
+- A wallet signature proves control of the wallet whose address was bound into
+  the challenge. The application must first establish that this address is the
+  token's actual creator wallet using an approved authoritative source.
+- Challenges expire after 10 minutes, bind user/order/mint/wallet, and can be
+  consumed once. Signing is message-only; no transaction or private key is
+  requested or stored.
+- The exact signed message is stored with a SHA-256 digest and a hash of its
+  nonce. Verification checks both integrity values before accepting the
+  Ed25519 signature.
 
 ## Run
+
+From this directory:
+
 ```bash
 npm install
 npm test
@@ -20,9 +34,9 @@ docker compose up -d postgres
 npm run db:migrate
 ```
 
-The unit tests do not require PostgreSQL. The migration runner applies sorted SQL files once and records them in `schema_migrations`.
+## Not implemented
 
-## Scope exclusions
-No Telegram handlers, Solana RPC watcher, wallet provider integration, FFmpeg, Pump.fun API integration, dashboard, or deployment in Stage 1.
-
-Never store private keys, seed phrases, or RTMP stream keys in this database. Payment confirmation must use a database transaction, row locks, and an outbox event written in the same transaction. Provider webhooks are signals, not proof of payment.
+No Pump.fun creator attribution resolver, Pump.fun livestream/RTMP integration,
+Telegram handlers, Solana payment watcher, deposit-wallet custody, FFmpeg worker,
+moderation integration, or dashboard. Those require explicit provider decisions
+and later stages. Never store seed phrases, private keys, or RTMP stream keys.
