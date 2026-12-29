@@ -1,29 +1,25 @@
 import { Markup, type Context, type Telegraf } from "telegraf";
 import type { Pool } from "pg";
-import { DexScreenerTokenProvider, type TokenMarketSnapshot } from "../tokens/dexscreener.js";
+import { HttpPumpFunClient, parsePumpFunMint, type PumpFunCoin } from "../tokens/pumpfun.js";
 import { PostgresTelegramSessionStore } from "./session-store.js";
 import { encryptRtmpUrl } from "../verification/rtmp-credentials.js";
 import type { PendingRtmpCredentialVault } from "../verification/rtmp-vault.js";
 
-function userLabel(token: TokenMarketSnapshot): string {
-  return [token.name, token.symbol ? `($${token.symbol})` : null].filter(Boolean).join(" ") || "Unknown token";
-}
-
-export function formatTokenPreview(token: TokenMarketSnapshot): string {
-  const money = (value: number | null) => value == null
+export function formatTokenPreview(token: PumpFunCoin): string {
+  const marketCap = token.usdMarketCap == null
     ? "Unavailable"
-    : `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+    : `$${token.usdMarketCap.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   return [
     "Token lookup",
     "",
-    `Name: ${userLabel(token)}`,
-    `Mint: ${token.mintAddress}`,
-    `Price: ${token.priceUsd ? `$${token.priceUsd}` : "Unavailable"}`,
-    `Market cap: ${money(token.marketCapUsd)}`,
-    `24h volume: ${money(token.volume24hUsd)}`,
-    `Liquidity: ${money(token.liquidityUsd)}`,
+    `Name: ${token.name}`,
+    `Ticker: $${token.symbol}`,
+    `Mint: ${token.mint}`,
+    `Market cap: ${marketCap}`,
+    `Creator wallet: ${token.creator}`,
+    `Stage: ${token.complete ? "Graduated" : "Bonding curve"}`,
     "",
-    "Market data is provided by DexScreener and may be delayed. Confirm that the mint address is correct."
+    "Token data is provided by Pump.fun. Confirm that the mint address is correct."
   ].join("\n");
 }
 
@@ -39,7 +35,7 @@ async function resolveUser(pool: Pool, telegramId: number): Promise<string> {
 export function registerNewStreamWizard(
   bot: Telegraf<Context>,
   pool: Pool,
-  tokens = new DexScreenerTokenProvider(),
+  tokens = new HttpPumpFunClient(),
   vault?: PendingRtmpCredentialVault
 ): void {
   const sessions = new PostgresTelegramSessionStore(pool);
@@ -52,7 +48,7 @@ export function registerNewStreamWizard(
     await sessions.save(userId, {
       step: "token_mint", activeOrderId: null, data: {}, version: current.version
     }, current.version);
-    await ctx.reply("Send the Solana token mint address to look up its public market metadata.");
+    await ctx.reply("New Stream: Step 1 of 4. Paste your token's contract address or Pump.fun link. /cancel to stop.");
   });
 
   bot.on("text", async ctx => {
@@ -92,19 +88,19 @@ export function registerNewStreamWizard(
 
     const mint = ctx.message.text.trim();
     try {
-      const token = await tokens.lookup(mint);
+      const normalizedMint = parsePumpFunMint(mint);
+      const token = await tokens.getCoin(normalizedMint);
       await sessions.save(userId, {
         ...session,
         step: "token_confirm",
-        data: { mintAddress: token.mintAddress, snapshot: token }
+        data: { mintAddress: token.mint, snapshot: token }
       }, session.version);
       await ctx.reply(formatTokenPreview(token), Markup.inlineKeyboard([
         [Markup.button.callback("Confirm token", "v2:token:confirm")],
         [Markup.button.callback("Enter another mint", "v2:new")]
       ]));
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Token lookup failed";
-      await ctx.reply(`I couldn't validate that mint: ${reason}. Send another Solana mint address to retry.`);
+      await ctx.reply("That doesn't look like a valid Pump.fun token address. Check it and send it again.");
     }
   });
 
@@ -115,16 +111,12 @@ export function registerNewStreamWizard(
     if (session.step !== "token_confirm" || !session.data.snapshot) {
       return ctx.reply("There is no token awaiting confirmation. Start a new stream to try again.");
     }
-    const token = session.data.snapshot as TokenMarketSnapshot;
+    const token = session.data.snapshot as PumpFunCoin;
     await sessions.save(userId, {
       ...session,
-      step: vault ? "rtmp_url" : "idle",
+      step: "idle",
       data: { confirmedToken: token }
     }, session.version);
-    if (vault) {
-      await ctx.reply("📡 Send your Pump.fun RTMP URL (starts with rtmps:// or rtmp://).");
-    } else {
-      await ctx.reply("Token confirmed. No order has been created yet. RTMP credential collection is unavailable until a managed secret-store adapter is configured.");
-    }
+    await ctx.reply(`Token confirmed: $${token.symbol}. Creator wallet: ${token.creator}. Creator signature verification is the next step; no stream order has been created yet.`);
   });
 }
