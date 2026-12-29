@@ -1,4 +1,4 @@
-# PumpStream V2 — Stages 1–3
+# PumpStream V2 — Stages 1–4
 
 Stage 1 provides the PostgreSQL schema and order/payment/stream state machines.
 Stage 2 provides Solana mint validation and DexScreener public market metadata.
@@ -44,3 +44,63 @@ included yet. These depend on choosing and configuring a custody provider and
 its secret-management/sweep guarantees. No private keys or seed phrases belong
 in this repository or database. The current stage is a payment domain and
 ledger foundation, not a production-ready payment rail.
+
+## Stage 4 streaming foundation
+
+- FFmpeg transcodes media to FLV on stdout. The RTMP URL is not passed on the
+  FFmpeg command line; a separate publisher adapter receives it in memory.
+- Stream runner checks the admin kill switch, records RTMP connection only
+  after the publisher handshake callback, and deletes the encrypted RTMP
+  credential when the run exits (including failure).
+- Overlay text supports price, market cap, holders and 24-hour volume, refreshed
+  by a polling provider every 10 seconds. Missing fields render
+  "Stats temporarily unavailable".
+- Heartbeat accounting bills only intervals when status is live; reconnecting
+  and paused intervals are recorded as downtime and do not consume paid time.
+- The stream worker is designed to stop when remaining live time reaches zero.
+
+## Stage 4 integration gates
+
+A production RTMP publisher implementation, containerized FFmpeg worker,
+media upload/transcode validation, actual token stats provider (including a
+holder-count source), reconnect supervisor, Telegram live controls and end-to-end
+worker tests remain to be integrated. DexScreener does not provide holder count
+in the adapter currently, so the overlay must show the fallback for that field
+until a suitable source is selected. No Pump.fun endpoint behavior is assumed.
+
+## Stage 5 dashboard and admin foundation
+
+- Adds user-scoped stream list/detail read models with bounded pagination, stream
+  event history, payment status and confirmed transaction signatures. Queries are
+  scoped by the internal user UUID, not a caller-supplied Telegram ID.
+- Adds an admin overview for order/stream counts and live/downtime totals.
+- Adds an audited streaming kill-switch control. Admin authorization is an
+  injected server-side allowlist check; this module does not trust a Telegram
+  identity or implement public admin HTTP routes.
+- Adds indexes for dashboard stream ordering, payment history and recent audit
+  events.
+
+## Stage 5 integration gates
+
+The read models and admin domain service are not a deployed dashboard or Telegram
+handler. The application layer must resolve Telegram identity to an internal user
+UUID, enforce session/CSRF protections for any web dashboard, inject a trusted
+admin authorizer, and wire controls into the bot/worker. Stream stop/extend/
+duplicate actions, dashboard authentication/UI, and end-to-end authorization
+tests remain future integration work. No payment addresses or RTMP credentials
+are exposed by the dashboard read models. Migration 005 has not been applied.
+
+## Stage 6 runtime hardening
+
+- The worker now checks the admin kill switch, payment status and order/stream
+  lifecycle together under database row locks before claiming a stream.
+- The claim is atomic, preventing two workers from both starting the same order.
+- Order and stream states are advanced together on start, RTMP-live confirmation,
+  completion and worker failure.
+- Encrypted RTMP credentials are deleted in the worker cleanup path even when
+  credential retrieval/decryption or FFmpeg startup fails.
+- Adds unit tests for payment, lifecycle and kill-switch start gates.
+
+These changes harden the worker contract but do not replace the missing production
+RTMP publisher, custody provider, transaction scanner, or media validation pipeline.
+The new tests have not been executed and no migration/deployment was performed.
