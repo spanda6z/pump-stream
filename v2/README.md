@@ -1,26 +1,28 @@
-# PumpStream V2 — Stage 1 and Stage 2
+# PumpStream V2 — Stages 1–3
 
-Stage 1 contains the PostgreSQL schema and order/payment/stream state machines.
-Stage 2 adds Solana mint-address validation, DexScreener market metadata lookup,
-and a one-time Ed25519 creator-wallet challenge flow.
+Stage 1 provides the PostgreSQL schema and order/payment/stream state machines.
+Stage 2 provides Solana mint validation and DexScreener public market metadata.
+Operational verification is RTMP credential possession only: the Telegram flow
+asks the user to send their Pump.fun RTMP URL (starting with `rtmps://` or
+`rtmp://`). It does not claim to prove token ownership. RTMP URLs/keys are
+secrets and must be encrypted at rest, never logged, and deleted after streaming.
 
-## Stage 2 boundaries
+## Stage 3 payment foundation
 
-- DexScreener is used only for public market/pair metadata (name, symbol, price,
-  liquidity, market cap, FDV and volume). It is not treated as a source of token
-  creator ownership.
-- The creator wallet challenge can only be issued when `tokens.creator_wallet`
-  has already been populated by a trusted creator-metadata resolver. No such
-  Pump.fun resolver is assumed or implemented in this stage.
-- A wallet signature proves control of the wallet whose address was bound into
-  the challenge. The application must first establish that this address is the
-  token's actual creator wallet using an approved authoritative source.
-- Challenges expire after 10 minutes, bind user/order/mint/wallet, and can be
-  consumed once. Signing is message-only; no transaction or private key is
-  requested or stored.
-- The exact signed message is stored with a SHA-256 digest and a hash of its
-  nonce. Verification checks both integrity values before accepting the
-  Ed25519 signature.
+- Fixed price: exactly 1 SOL (1,000,000,000 lamports), no hidden fee.
+- Each order receives a unique managed-custody deposit address with a 15-minute
+  invoice expiry. The provider adapter must be idempotent by order ID.
+- Payment ledger records each confirmed transfer by unique transaction
+  signature, accumulates partial deposits, classifies exact payment vs
+  overpayment, and emits outbox events for downstream workers.
+- A top-up is accepted only while the invoice remains open. A late transfer
+  is marked for refund reconciliation and never queues the stream.
+- Deposit private keys/seed phrases are never stored in the application
+  database. The custody provider must hold them in its managed secret store;
+  sweeping to treasury is tracked by opaque provider reference only.
+- Invoice expiry is a worker task via `expireInvoices`. The on-chain observer
+  must verify successful confirmed native-SOL transfers to the exact deposit
+  address before calling `applyObservedTransfer`.
 
 ## Run
 
@@ -34,9 +36,11 @@ docker compose up -d postgres
 npm run db:migrate
 ```
 
-## Not implemented
+## Not implemented / integration gates
 
-No Pump.fun creator attribution resolver, Pump.fun livestream/RTMP integration,
-Telegram handlers, Solana payment watcher, deposit-wallet custody, FFmpeg worker,
-moderation integration, or dashboard. Those require explicit provider decisions
-and later stages. Never store seed phrases, private keys, or RTMP stream keys.
+No production custody-provider adapter, treasury sweep executor, Solana RPC
+transaction scanner, Telegram payment UI, QR rendering, or refund signer is
+included yet. These depend on choosing and configuring a custody provider and
+its secret-management/sweep guarantees. No private keys or seed phrases belong
+in this repository or database. The current stage is a payment domain and
+ledger foundation, not a production-ready payment rail.
