@@ -1,4 +1,4 @@
-# PumpStream V2 — Stages 1–3
+# PumpStream V2 — Stages 1–4
 
 Stage 1 provides the PostgreSQL schema and order/payment/stream state machines.
 Stage 2 provides Solana mint validation and DexScreener public market metadata.
@@ -44,3 +44,26 @@ included yet. These depend on choosing and configuring a custody provider and
 its secret-management/sweep guarantees. No private keys or seed phrases belong
 in this repository or database. The current stage is a payment domain and
 ledger foundation, not a production-ready payment rail.
+
+## Stage 4 streaming foundation
+
+- FFmpeg transcodes media to FLV on stdout. The RTMP URL is not passed on the
+  FFmpeg command line; a separate publisher adapter receives it in memory.
+- Stream runner checks the admin kill switch, records RTMP connection only
+  after the publisher handshake callback, and deletes the encrypted RTMP
+  credential when the run exits (including failure).
+- Overlay text supports price, market cap, holders and 24-hour volume, refreshed
+  by a polling provider every 10 seconds. Missing fields render
+  "Stats temporarily unavailable".
+- Heartbeat accounting bills only intervals when status is live; reconnecting
+  and paused intervals are recorded as downtime and do not consume paid time.
+- The stream worker is designed to stop when remaining live time reaches zero.
+
+## Stage 4 integration gates
+
+A production RTMP publisher implementation, containerized FFmpeg worker,
+media upload/transcode validation, actual token stats provider (including a
+holder-count source), reconnect supervisor, Telegram live controls and end-to-end
+worker tests remain to be integrated. DexScreener does not provide holder count
+in the adapter currently, so the overlay must show the fallback for that field
+until a suitable source is selected. No Pump.fun endpoint behavior is assumed.
