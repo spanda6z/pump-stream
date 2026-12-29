@@ -149,4 +149,82 @@ export class CreatorVerificationService {
       client.release();
     }
   }
+  /**
+   * Attach a successfully verified pre-order challenge to the order created by
+   * the later content/pricing flow. The claim and order transition are atomic;
+   * an already-linked challenge or mismatched token/user cannot be reused.
+   */
+  async attachVerifiedChallengeToOrder(challengeId: string, userId: string, orderId: string): Promise<boolean> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const orderResult = await client.query(
+        `SELECT o.id, o.status, t.mint_address, t.creator_wallet
+         FROM orders o
+         JOIN tokens t ON t.id=o.token_id
+         WHERE o.id=$1 AND o.user_id=$2
+         FOR UPDATE OF o`,
+        [orderId, userId]
+      );
+      if (!orderResult.rowCount) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      const order = orderResult.rows[0];
+      if (order.status !== "awaiting_creator_verification") {
+        await client.query("ROLLBACK");
+        return false;
+      }
+
+      const challengeResult = await client.query(
+        `SELECT id, expected_wallet, verified_at
+         FROM verification_challenges
+         WHERE id=$1 AND user_id=$2 AND order_id IS NULL AND token_mint=$3
+           AND consumed_at IS NOT NULL AND verified_at IS NOT NULL
+         FOR UPDATE`,
+        [challengeId, userId, order.mint_address]
+      );
+      if (!challengeResult.rowCount) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      const challenge = challengeResult.rows[0];
+      if (challenge.expected_wallet !== order.creator_wallet) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+
+      const linked = await client.query(
+        `UPDATE verification_challenges
+         SET order_id=$2, token_mint=NULL
+         WHERE id=$1 AND order_id IS NULL AND token_mint=$3
+         RETURNING id`,
+        [challengeId, orderId, order.mint_address]
+      );
+      if (!linked.rowCount) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      const updated = await client.query(
+        `UPDATE orders SET creator_wallet=$2, creator_verified_at=$3,
+           creator_verification_method='wallet_signature', status='awaiting_content',
+           updated_at=now()
+         WHERE id=$1 AND user_id=$4 AND status='awaiting_creator_verification'
+         RETURNING id`,
+        [orderId, challenge.expected_wallet, challenge.verified_at, userId]
+      );
+      if (!updated.rowCount) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      await client.query("COMMIT");
+      return true;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
 }
